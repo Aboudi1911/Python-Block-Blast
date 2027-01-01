@@ -1,8 +1,16 @@
 #Initialise variables
 import tkinter as tk
-from tkinter import messagebox, simpledialog
-from Shapes import *
-from Highscores import *
+from tkinter import messagebox
+from Shapes import getRandomShape
+from Highscores import highscoresMain
+
+#Colours used by the grids
+EMPTY = "#EDF1F7"
+FILLED = "#2F5FD0"
+VALID = "#A9C4FF"
+INVALID = "#F7B5BD"
+
+name = None
 gameGrid = []
 buttons = []
 points = 0
@@ -63,24 +71,47 @@ def placeShape(x, y): #FR2, EU2: Place shape in the grid with validation and
     if placementValidation(gridPositions):
         for dx, dy in gridPositions:
             gameGrid[dx][dy] = "X"
-            buttons[dx][dy].config(bg="blue")
+            buttons[dx][dy].config(bg=FILLED)
         
         #Generate a new shape for preview
         updatePreview(prevGrid, prevBtns)
 
-        #Removes any hover effects from the grid of buttons
-        clearHover()
-        
         #Check for completed rows/columns
         rowScan()
 
+        #Removes any hover effects, then shows the new shape under the mouse
+        leaveCell()
+        onEnter(x, y)
+
         #Check if there are no remaining places to enter the shape
         if checkGameOver():
-            messagebox.showinfo("Game Over", "No more valid placements available!")
-            highscoresMain(name, points)
-            
+            endGame()
+
+def endGame(): #FR8: Save the score, show the high scores and offer another game
+    highscoresMain(name, points)
+    message = f"No more valid placements available!\nYou scored {points} points.\n\nPlay again?"
+    if messagebox.askyesno("Game Over", message):
+        newGame()
+    else:
+        gameWindow.destroy()
+
+def newGame(): #Empty the grid and reset the points for another game
+    global points
+    points = 0
+    for x in range(len(gameGrid)):
+        for y in range(len(gameGrid)):
+            gameGrid[x][y] = ""
+    leaveCell()
+    pointsLabel.config(text=f"Points: {points}")
+    updatePreview(prevGrid, prevBtns)
+
+def leaveCell(): #EU4: Forget the last cell so hovering over it again still works
+    global lastHover
+    lastHover = None
+    clearHover()
+
 def onEnter(x,y): #EU4: Shows you what a shape will look like when placed in a cell
-    global lastHover, currentShape
+    global lastHover
 
     if lastHover == (x, y) or not currentShape:
         return
@@ -92,7 +123,7 @@ def onEnter(x,y): #EU4: Shows you what a shape will look like when placed in a c
 
     gridPositions = getShapeCoords(x, y)
     valid = placementValidation(gridPositions)
-    hover_color = "lightblue" if valid else "pink"
+    hover_color = VALID if valid else INVALID
     #Iterate for each coordinate of the shape
     for dx, dy in gridPositions:
         if 0 <= dx < len(gameGrid) and 0 <= dy < len(gameGrid):
@@ -103,9 +134,9 @@ def clearHover(): #EU4: Clear hover to prevent the grid from remaining highlight
     for x in range(len(gameGrid)):
         for y in range(len(gameGrid)):
             if gameGrid[x][y] == "":
-                buttons[x][y].config(bg="white")
+                buttons[x][y].config(bg=EMPTY)
             else:
-                buttons[x][y].config(bg="blue")
+                buttons[x][y].config(bg=FILLED)
                 
 def rowScan(): #FR7: Scan the rows for valid matches and add points, updating the label
     global points
@@ -138,7 +169,7 @@ def rowScan(): #FR7: Scan the rows for valid matches and add points, updating th
         for y in range(len(gameGrid)):
             if toClear[x][y] == "O":
                 gameGrid[x][y] = ""
-                buttons[x][y].config(bg="white")
+                buttons[x][y].config(bg=EMPTY)
     
     pointsLabel.config(text=f"Points: {points}")
     
@@ -154,21 +185,16 @@ def createMainGrid(root, size=8): #Display the main grid of buttons and the poin
     mainFrame = tk.Frame(root)
     mainFrame.pack(padx=10, pady=10)
 
-    #Make an array of buttons
+    #Make an array of cells. Frames are used as macOS ignores the colour of a tk.Button
     for x in range(size):
         for y in range(size):
-            btn = tk.Button(
-                mainFrame,
-                width=4,
-                height=2,
-                bg="white",
-                command=lambda i=x, j=y: placeShape(i, j)
-            )
+            btn = tk.Frame(mainFrame, width=46, height=46, bg=EMPTY)
+            btn.bind("<Button-1>", lambda event, i=x, j=y: placeShape(i, j))
             btn.grid(row=x, column=y, padx=2, pady=2)
             buttons[x][y] = btn
             #EU4: When mouse enters/leaves cells, the projected placement appears/disappears 
             btn.bind("<Enter>", lambda event, i=x, j=y: onEnter(i, j))
-            btn.bind("<Leave>", lambda event: clearHover())
+            btn.bind("<Leave>", lambda event: leaveCell())
     return mainFrame
 
 def createPreviewGrid(root, size=5):#FR6, EU3: Generate visual grid of buttons to preview the shape to be placed
@@ -179,16 +205,10 @@ def createPreviewGrid(root, size=5):#FR6, EU3: Generate visual grid of buttons t
     previewButtons = [[None for _ in range(size)] for _ in range(size)]
     previewGrid = [["" for _ in range(size)] for _ in range(size)]
 
-    #Make an array of buttons that can't be clicked
+    #Make an array of cells that can't be clicked
     for x in range(size):
         for y in range(size):
-            btn = tk.Button(
-                previewFrame,
-                width=2,
-                height=1,
-                bg="white",
-                state=tk.DISABLED
-            )
+            btn = tk.Frame(previewFrame, width=22, height=22, bg=EMPTY)
             btn.grid(row=x, column=y, padx=2, pady=2)
             previewButtons[x][y] = btn
     return previewFrame, previewGrid, previewButtons
@@ -200,7 +220,7 @@ def updatePreview(previewGrid, previewButtons): #FR5, FR6: Generate a new shape 
     for i in range(ArraySize):
         for j in range(ArraySize):
             previewGrid[i][j] = ""
-            previewButtons[i][j].config(bg="white", text="")
+            previewButtons[i][j].config(bg=EMPTY)
 
     currentShape = getRandomShape()
 
@@ -221,7 +241,7 @@ def updatePreview(previewGrid, previewButtons): #FR5, FR6: Generate a new shape 
         dy = start_y + (coord[1] - min_y)
         if 0<= dx < ArraySize and 0 <= dy < ArraySize:
             previewGrid[dx][dy] = "X"
-            previewButtons[dx][dy].config(bg="blue")
+            previewButtons[dx][dy].config(bg=FILLED)
 
 def getName(): #FR9, EU5: Prompts the user to enter their name with validation 
     root = tk.Tk()
@@ -230,7 +250,7 @@ def getName(): #FR9, EU5: Prompts the user to enter their name with validation
     errorVar=tk.StringVar()
     #Input validation
     def submit():
-        input_name = nameVar.get()
+        input_name = nameVar.get().strip()
         
         if not input_name:
             errorVar.set("Name cannot be empty")
@@ -243,16 +263,14 @@ def getName(): #FR9, EU5: Prompts the user to enter their name with validation
             name = input_name
             root.destroy()
 
-    def onClose():
-        messagebox.showinfo("", "Please enter a valid name and use the Submit button")
-
-    #Override close button behaviour    
-    root.protocol("WM_DELETE_WINDOW", onClose) 
-        
     nameLabel = tk.Label(root, text = "Enter your name here", font=('Arial',10))
     nameEntry = tk.Entry(root,textvariable = nameVar, font=('Arial',10))
     errorLabel = tk.Label(root, textvariable=errorVar, font=('Arial', 9), fg='red')
     submitBtn = tk.Button(root, text = 'Submit', command = submit)
+
+    #Let the user type straight away and press Enter to submit
+    nameEntry.focus_set()
+    root.bind("<Return>", lambda event: submit())
 
     #Arrange UI elements
     nameLabel.pack(pady=10, padx=5)
@@ -263,14 +281,21 @@ def getName(): #FR9, EU5: Prompts the user to enter their name with validation
     root.mainloop()
     
 def main():
-    global prevGrid, prevBtns
+    global prevGrid, prevBtns, gameWindow
     getName()
+    if name is None: #The name window was closed without submitting
+        return
     root = tk.Tk()
+    gameWindow = root
     root.title("Aboudi Blast")
+    root.resizable(False, False)
     
     createGameGrid(8)
     createMainGrid(root)
     prevFrame, prevGrid, prevBtns = createPreviewGrid(root)
     updatePreview(prevGrid, prevBtns)
-    
-main()
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
+

@@ -1,6 +1,12 @@
 #Initialise values
+import csv
+from pathlib import Path
 from dataclasses import dataclass
-from WebInput import *
+from WebInput import viewWeb
+
+#Kept next to the code, wherever the game is started from
+SCORES_FILE = Path(__file__).with_name("scores.csv")
+
 @dataclass
 class highscores:
     user: str = None
@@ -10,31 +16,25 @@ def readFile(): #FR11: Retrieve scores from CSV file
     scoresArray = [highscores()]
     #Will attempt to open the file
     try:
-        readfile = open ("scores.csv", "r")
-        line = readfile.readline().rstrip('\n')
-        while line:
-            items = line.split(",")
-            current_score = highscores(user=items[0], score=int(items[1]))
-            scoresArray.append(current_score)
-            line = readfile.readline().rstrip('\n')
+        with open(SCORES_FILE, "r", newline="", encoding="utf-8") as readfile:
+            for items in csv.reader(readfile):
+                if len(items) == 2:
+                    scoresArray.append(highscores(user=items[0], score=int(items[1])))
 
     #If file isn't found, it creates a new file
     except FileNotFoundError:
-        open("scores.csv", "w").close()
+        open(SCORES_FILE, "w").close()
     
     return scoresArray
 
 def saveFile(scoresArray): #FR11: Store scores in CSV file
     #FR12: Only keep the top 10 scores
-    if len(scoresArray) > 10:
-        scoresArray = scoresArray[:10] 
-    else:
-        scoresArray
-        
-    with open("scores.csv", "w") as writefile:
+    scoresArray = [score for score in scoresArray if score.user is not None][:10]
+
+    with open(SCORES_FILE, "w", newline="", encoding="utf-8") as writefile:
+        writer = csv.writer(writefile)
         for score in scoresArray:
-            if score.user != None:
-                writefile.write(f"{score.user},{score.score}\n")
+            writer.writerow([score.user, score.score])
 
 def insertionSort(scoresArray): #FR10: Sort high scores using insertion sort
     n = len(scoresArray)
@@ -53,14 +53,14 @@ def webMain(): #FR13: Opens web browser to display list
     array = readFile()
     viewWeb(array)
 
-def checkDuplicates(scoresArray, name, points): #If current name is greater than
-    #old name, delete old name, otherwise, return false.
-    valid = "True"
+def checkDuplicates(scoresArray, name, points): #Keep one score per name. If the
+    #old score is higher return False, otherwise remove it to make way for the new one.
+    valid = True
     foundGreater = False
     for loop in range(len(scoresArray)):
         if scoresArray[loop].user == name:
             if scoresArray[loop].score > points:
-                valid = "False"
+                valid = False
             else:
                 foundGreater = True
                 duplicateIndex = loop
@@ -71,9 +71,9 @@ def checkDuplicates(scoresArray, name, points): #If current name is greater than
 
 def highscoresMain(name, points): #Main procedure
     scoresArray = readFile()
-    duplicate, scoresArray = checkDuplicates(scoresArray, name, points)
-    #If the name isn't a duplicate then add it to the file
-    if duplicate != "False":
+    valid, scoresArray = checkDuplicates(scoresArray, name, points)
+    #Add the score to the file unless this name already has a higher one
+    if valid:
         currentRecord = highscores(user=str(name), score=int(points))
         scoresArray.append(currentRecord)
         scoresArray = insertionSort(scoresArray)

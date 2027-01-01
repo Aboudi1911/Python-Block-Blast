@@ -3,8 +3,8 @@ def shapeDictionary(): #Different range of shapes there are
     shapes = {
         "z_shape": [(0, 1), (0, 2), (1, 0), (1, 1)],
         "z_flipped": [(0, 0), (0, 1), (1, 1), (1, 2)],
-        "s_shape": [(0, 0), (0, 1), (1, 1), (1, 2)],
-        "s_flipped": [(0, 1), (0, 2), (1, 0), (1, 1)],
+        "s_shape": [(0, 0), (1, 0), (1, 1), (2, 1)], #Same two shapes stood upright
+        "s_flipped": [(0, 1), (1, 0), (1, 1), (2, 0)],
         "horizontal": [(0, y) for y in range(random.randint(1, 5))],
         "vertical": [(x, 0) for x in range(random.randint(1, 5))],
         "square": squareCoords(),
